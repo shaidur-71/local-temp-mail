@@ -213,6 +213,21 @@ class AppHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         return
 
+    def _send_file(self, path: Path, content_type: str, send_body: bool = True) -> None:
+        if not path.is_file():
+            self.send_response(404)
+            self._send_security_headers()
+            self.end_headers()
+            return
+        content = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self._send_security_headers()
+        self.end_headers()
+        if send_body:
+            self.wfile.write(content)
+
     def do_HEAD(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/health":
@@ -223,13 +238,15 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_security_headers()
             self.end_headers()
             return
-        if parsed.path in ("/", "/index.html"):
-            content = INDEX_PATH.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self._send_security_headers()
-            self.end_headers()
+        static_routes = {
+            "/": (INDEX_PATH, "text/html; charset=utf-8"),
+            "/index.html": (INDEX_PATH, "text/html; charset=utf-8"),
+            "/robots.txt": (BASE_DIR / "robots.txt", "text/plain; charset=utf-8"),
+            "/sitemap.xml": (BASE_DIR / "sitemap.xml", "application/xml; charset=utf-8"),
+        }
+        if parsed.path in static_routes:
+            path, ctype = static_routes[parsed.path]
+            self._send_file(path, ctype, send_body=False)
             return
         self.send_response(404)
         self._send_security_headers()
@@ -241,14 +258,15 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"status": "ok"})
             return
 
-        if parsed.path in ("/", "/index.html"):
-            content = INDEX_PATH.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self._send_security_headers()
-            self.end_headers()
-            self.wfile.write(content)
+        static_routes = {
+            "/": (INDEX_PATH, "text/html; charset=utf-8"),
+            "/index.html": (INDEX_PATH, "text/html; charset=utf-8"),
+            "/robots.txt": (BASE_DIR / "robots.txt", "text/plain; charset=utf-8"),
+            "/sitemap.xml": (BASE_DIR / "sitemap.xml", "application/xml; charset=utf-8"),
+        }
+        if parsed.path in static_routes:
+            path, ctype = static_routes[parsed.path]
+            self._send_file(path, ctype, send_body=True)
             return
 
         if parsed.path == "/api/live/messages":
