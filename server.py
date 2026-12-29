@@ -116,6 +116,12 @@ class LocalSMTPHandler(socketserver.StreamRequestHandler):
     """Minimal local SMTP server on port 1025 for testing real SMTP delivery."""
 
     def handle(self) -> None:
+        try:
+            self._handle_session()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+
+    def _handle_session(self) -> None:
         self.wfile.write(b"220 local.test Simple Study SMTP Ready\r\n")
         sender = "unknown@local.test"
         recipients: list[str] = []
@@ -206,6 +212,28 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args) -> None:
         return
+
+    def do_HEAD(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/health":
+            data = json.dumps({"status": "ok"}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self._send_security_headers()
+            self.end_headers()
+            return
+        if parsed.path in ("/", "/index.html"):
+            content = INDEX_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self._send_security_headers()
+            self.end_headers()
+            return
+        self.send_response(404)
+        self._send_security_headers()
+        self.end_headers()
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
