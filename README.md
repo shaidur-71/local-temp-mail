@@ -1,5 +1,7 @@
 # TempMail Studio
 
+**Live Site:** https://local-temp-mail.onrender.com
+
 An automated temporary email generator and real-time OTP receiver built with Python (standard library only, zero external packages) and a web UI.
 
 ## Features
